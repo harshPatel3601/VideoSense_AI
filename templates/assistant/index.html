@@ -1,0 +1,408 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    {% if selected_meeting and selected_meeting.title %}
+        {{ selected_meeting.title }} - VideoSense AI
+    {% else %}
+        AI Video & Meeting Assistant
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    
+    <!-- Hidden CSRF token for AJAX -->
+    <form id="csrfForm" class="hidden">{% csrf_token %}</form>
+
+    <!-- Hero / Header Section -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-200">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                AI Video &amp; Meeting Assistant
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Turn lengthy video recordings and meetings into summaries, actionable checklists, and interactive Q&amp;A.
+            </p>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 border border-emerald-200">
+                <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                Gemini 3.5 Flash Lite Active
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 border border-indigo-200">
+                <i data-lucide="database" class="h-3 w-3"></i>
+                ChromaDB RAG
+            </span>
+        </div>
+    </div>
+
+    <!-- Input Section: Analysis Form -->
+    <div id="inputSection" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all {% if selected_meeting and selected_meeting.status == 'completed' %}hidden{% endif %}">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="video" class="h-5 w-5 text-brand-600"></i>
+                Provide Video or Audio Source
+            </h2>
+            <span class="text-xs text-slate-400">Choose URL or direct upload</span>
+        </div>
+
+        <!-- Source Tabs -->
+        <div class="flex border-b border-slate-200 mb-5">
+            <button id="tabYoutubeBtn" type="button" class="flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-brand-600 text-brand-600 transition">
+                <i data-lucide="youtube" class="h-4 w-4 text-red-600"></i>
+                YouTube URL
+            </button>
+            <button id="tabUploadBtn" type="button" class="flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+                <i data-lucide="upload-cloud" class="h-4 w-4"></i>
+                Upload Video / Audio File
+            </button>
+        </div>
+
+        <!-- Form Body -->
+        <form id="processForm" enctype="multipart/form-data">
+            <input type="hidden" name="source_type" id="sourceTypeInput" value="youtube">
+
+            <!-- Tab 1: YouTube Input -->
+            <div id="youtubeTabContent" class="space-y-4">
+                <div>
+                    <label for="youtubeUrlInput" class="block text-xs font-medium text-slate-700 mb-1">
+                        YouTube Video Link
+                    </label>
+                    <div class="relative rounded-xl shadow-sm">
+                        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                            <i data-lucide="link" class="h-4 w-4"></i>
+                        </div>
+                        <input type="url" id="youtubeUrlInput" name="youtube_url" placeholder="https://www.youtube.com/watch?v=..." class="block w-full rounded-xl border border-slate-200 bg-slate-50/50 py-3 pl-10 pr-24 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition">
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-2">
+                            <button type="button" id="pasteUrlBtn" class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200 transition">
+                                Paste
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1.5">Audio will be automatically downloaded and processed using yt-dlp.</p>
+                </div>
+            </div>
+
+            <!-- Tab 2: File Upload Input -->
+            <div id="uploadTabContent" class="hidden space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">
+                        Upload Recording File
+                    </label>
+                    <div id="dropZone" class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-8 text-center hover:border-brand-500 hover:bg-brand-50/20 cursor-pointer transition">
+                        <input type="file" id="audioFileInput" name="audio_file" accept=".mp4,.mkv,.mov,.avi,.wav,.mp3,.m4a" class="hidden">
+                        <div class="rounded-full bg-brand-100 p-3 text-brand-600 mb-3 shadow-sm">
+                            <i data-lucide="upload-cloud" class="h-6 w-6"></i>
+                        </div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-800">
+                            Click to upload or drag &amp; drop
+                        </p>
+                        <p class="text-xs text-slate-400 mt-1">
+                            MP4, MKV, MOV, WAV, MP3, or M4A (up to 200MB)
+                        </p>
+                        <div id="selectedFileInfo" class="hidden mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-800 font-medium">
+                            <i data-lucide="check-circle" class="h-4 w-4 text-emerald-600"></i>
+                            <span id="selectedFileName">file.wav</span>
+                            <span id="selectedFileSize" class="text-slate-400"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Language and Submit Row -->
+            <div class="mt-6 pt-5 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1.5">Transcription Engine &amp; Language</label>
+                    <div class="flex items-center gap-4">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="language" value="english" checked class="h-4 w-4 text-brand-600 focus:ring-brand-500">
+                            <span class="text-xs font-medium text-slate-800">English (Whisper Local)</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="language" value="hinglish" class="h-4 w-4 text-brand-600 focus:ring-brand-500">
+                            <span class="text-xs font-medium text-slate-800">Hinglish (Sarvam Translate)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" id="submitProcessBtn" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i data-lucide="sparkles" class="h-4 w-4" id="submitBtnIcon"></i>
+                    <span id="submitBtnText">Start AI Analysis</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Live Progress Stepper (Visible during processing) -->
+    <div id="progressSection" class="hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2.5">
+                <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                    <i data-lucide="loader" class="h-4 w-4 animate-spin text-brand-600"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-900">Processing Meeting</h3>
+                    <p class="text-xs text-slate-500" id="progressDetailText">Initializing pipeline...</p>
+                </div>
+            </div>
+            <span class="text-sm font-bold text-brand-600" id="progressPercentText">0%</span>
+        </div>
+
+        <!-- Progress Bar Track -->
+        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+            <div id="progressBar" class="bg-gradient-to-r from-brand-600 to-indigo-500 h-2.5 rounded-full transition-all duration-500" style="width: 5%"></div>
+        </div>
+
+        <!-- Stepper Indicator -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5 pt-4 border-t border-slate-100 text-xs">
+            <div id="step-1" class="flex items-center gap-2 text-brand-600 font-medium">
+                <i data-lucide="arrow-down-circle" class="h-4 w-4"></i>
+                <span>1. Audio Ready</span>
+            </div>
+            <div id="step-2" class="flex items-center gap-2 text-slate-400">
+                <i data-lucide="mic" class="h-4 w-4"></i>
+                <span>2. Transcribing</span>
+            </div>
+            <div id="step-3" class="flex items-center gap-2 text-slate-400">
+                <i data-lucide="file-text" class="h-4 w-4"></i>
+                <span>3. Extracting</span>
+            </div>
+            <div id="step-4" class="flex items-center gap-2 text-slate-400">
+                <i data-lucide="database" class="h-4 w-4"></i>
+                <span>4. Chroma Index</span>
+            </div>
+        </div>
+
+        <!-- Error Container -->
+        <div id="errorContainer" class="hidden mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
+            <div class="flex items-center gap-2 font-semibold">
+                <i data-lucide="alert-circle" class="h-4 w-4 text-rose-600"></i>
+                <span>Processing Error</span>
+            </div>
+            <p id="errorMessage" class="mt-1 text-slate-700"></p>
+            <button id="retryBtn" type="button" class="mt-3 inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 transition">
+                <i data-lucide="refresh-cw" class="h-3 w-3"></i>
+                Try Again
+            </button>
+        </div>
+    </div>
+
+    <!-- Results Section (Visible when a meeting is completed or loaded) -->
+    <div id="resultsSection" class="space-y-6 {% if not selected_meeting or selected_meeting.status != 'completed' %}hidden{% endif %}">
+        
+        <!-- Results Header Banner -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2 mb-1.5">
+                    <span class="rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-100 flex items-center gap-1">
+                        <i data-lucide="check" class="h-3 w-3"></i> Ready
+                    </span>
+                    <span id="badgeLanguage" class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 uppercase">
+                        {{ selected_meeting.language|default:"English" }}
+                    </span>
+                    <span id="badgeDate" class="text-xs text-slate-400">
+                        {{ selected_meeting.created_at|date:"M d, Y H:i" }}
+                    </span>
+                </div>
+                <h2 id="meetingTitle" class="text-xl sm:text-2xl font-bold text-slate-900">
+                    {{ selected_meeting.title|default:"Meeting Overview" }}
+                </h2>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="copySummaryBtn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition">
+                    <i data-lucide="copy" class="h-3.5 w-3.5 text-slate-400"></i>
+                    <span>Copy Summary</span>
+                </button>
+                <button type="button" id="downloadReportBtn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition">
+                    <i data-lucide="download" class="h-3.5 w-3.5 text-slate-400"></i>
+                    <span>Export (.txt)</span>
+                </button>
+                <button type="button" id="analyzeAnotherBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition">
+                    <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                    <span>New Video</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Insights Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Left Column: Insights (Summary, Action Items, Decisions, Questions, Transcript) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- 1. Executive Summary Card -->
+                <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2 text-slate-900 font-semibold text-sm">
+                            <div class="rounded-lg bg-brand-50 p-1.5 text-brand-600">
+                                <i data-lucide="align-left" class="h-4 w-4"></i>
+                            </div>
+                            <span>Executive Summary</span>
+                        </div>
+                    </div>
+                    <div id="summaryContent" class="markdown-body text-sm text-slate-700 leading-relaxed">
+                        {{ selected_meeting.summary|default:"No summary available." }}
+                    </div>
+                </div>
+
+                <!-- 2. Action Items Card -->
+                <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2 text-slate-900 font-semibold text-sm">
+                            <div class="rounded-lg bg-emerald-50 p-1.5 text-emerald-600">
+                                <i data-lucide="check-square" class="h-4 w-4"></i>
+                            </div>
+                            <span>Action Items &amp; Next Steps</span>
+                        </div>
+                    </div>
+                    <div id="actionItemsContent" class="markdown-body text-sm text-slate-700 leading-relaxed">
+                        {{ selected_meeting.action_items|default:"No action items identified." }}
+                    </div>
+                </div>
+
+                <!-- 3. Key Decisions & Open Questions Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Key Decisions -->
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div class="flex items-center gap-2 text-slate-900 font-semibold text-xs uppercase tracking-wider mb-3 pb-2 border-b border-slate-100">
+                            <i data-lucide="key" class="h-4 w-4 text-indigo-600"></i>
+                            <span>Key Decisions</span>
+                        </div>
+                        <div id="decisionsContent" class="markdown-body text-xs text-slate-700 leading-relaxed">
+                            {{ selected_meeting.key_decisions|default:"No specific decisions recorded." }}
+                        </div>
+                    </div>
+
+                    <!-- Open Questions -->
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div class="flex items-center gap-2 text-slate-900 font-semibold text-xs uppercase tracking-wider mb-3 pb-2 border-b border-slate-100">
+                            <i data-lucide="help-circle" class="h-4 w-4 text-amber-600"></i>
+                            <span>Open Questions</span>
+                        </div>
+                        <div id="questionsContent" class="markdown-body text-xs text-slate-700 leading-relaxed">
+                            {{ selected_meeting.open_questions|default:"No open questions pending." }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Collapsible Transcript Card -->
+                <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2 text-slate-900 font-semibold text-sm">
+                            <div class="rounded-lg bg-slate-100 p-1.5 text-slate-600">
+                                <i data-lucide="file-text" class="h-4 w-4"></i>
+                            </div>
+                            <span>Full Meeting Transcript</span>
+                        </div>
+                        <button type="button" id="toggleTranscriptBtn" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 transition">
+                            <span id="toggleTranscriptText">Show Transcript</span>
+                            <i data-lucide="chevron-down" class="h-4 w-4" id="toggleTranscriptIcon"></i>
+                        </button>
+                    </div>
+
+                    <div id="transcriptContainer" class="hidden mt-4 pt-4 border-t border-slate-100 space-y-3">
+                        <input type="text" id="transcriptSearchInput" placeholder="Filter or search in transcript..." class="block w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+                        <div id="transcriptContent" class="max-h-80 overflow-y-auto rounded-xl bg-slate-50 p-4 font-mono text-xs text-slate-700 whitespace-pre-wrap leading-relaxed border border-slate-100">
+                            {{ selected_meeting.transcript|default:"No transcript recorded." }}
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Column: Interactive RAG Meeting Chat -->
+            <div class="lg:col-span-5 sticky top-20">
+                <div class="rounded-2xl border border-slate-200 bg-white shadow-sm flex flex-col h-[650px] overflow-hidden">
+                    
+                    <!-- Chat Header -->
+                    <div class="p-4 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white shadow-sm shadow-brand-500/20">
+                                <i data-lucide="bot" class="h-4 w-4"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xs font-bold text-slate-900">Meeting Assistant</h3>
+                                <p class="text-[10px] text-slate-500">Gemini 3.5 Flash Lite &bull; ChromaDB RAG</p>
+                            </div>
+                        </div>
+                        <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            Ready
+                        </span>
+                    </div>
+
+                    <!-- Suggested Prompts -->
+                    <div class="px-4 py-2.5 border-b border-slate-100 bg-white flex items-center gap-1.5 overflow-x-auto text-[11px]">
+                        <span class="text-slate-400 whitespace-nowrap text-[10px] uppercase font-semibold">Try:</span>
+                        <button type="button" class="quick-prompt-btn rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 hover:bg-brand-50 hover:text-brand-600 whitespace-nowrap transition">
+                            What are the deadlines?
+                        </button>
+                        <button type="button" class="quick-prompt-btn rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 hover:bg-brand-50 hover:text-brand-600 whitespace-nowrap transition">
+                            Who is responsible for what?
+                        </button>
+                        <button type="button" class="quick-prompt-btn rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 hover:bg-brand-50 hover:text-brand-600 whitespace-nowrap transition">
+                            Key agreements?
+                        </button>
+                    </div>
+
+                    <!-- Message Feed -->
+                    <div id="chatMessages" class="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/30">
+                        <!-- Welcome message -->
+                        <div class="flex items-start gap-2.5">
+                            <div class="h-7 w-7 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-bold shrink-0">
+                                AI
+                            </div>
+                            <div class="rounded-2xl rounded-tl-sm bg-white p-3 text-xs text-slate-700 border border-slate-100 shadow-sm leading-relaxed max-w-[85%]">
+                                Hello! I've indexed this meeting transcript into ChromaDB. Ask me anything about what was discussed, agreed on, or assigned.
+                            </div>
+                        </div>
+
+                        <!-- Render previous chat messages if any -->
+                        {% for msg in chat_history %}
+                        {% if msg.role == 'user' %}
+                        <div class="flex items-start justify-end gap-2.5">
+                            <div class="rounded-2xl rounded-tr-sm bg-brand-600 text-white p-3 text-xs leading-relaxed max-w-[85%] shadow-sm">
+                                {{ msg.content }}
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="flex items-start gap-2.5">
+                            <div class="h-7 w-7 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-bold shrink-0">
+                                AI
+                            </div>
+                            <div class="rounded-2xl rounded-tl-sm bg-white p-3 text-xs text-slate-700 border border-slate-100 shadow-sm leading-relaxed max-w-[85%] markdown-body">
+                                {{ msg.content }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    <!-- Chat Input Bar -->
+                    <div class="p-3 border-t border-slate-100 bg-white">
+                        <form id="chatForm" class="flex items-center gap-2">
+                            <input type="text" id="chatInput" placeholder="Ask a question about this meeting..." class="flex-1 rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition">
+                            <button type="submit" id="chatSendBtn" class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition disabled:opacity-50">
+                                <i data-lucide="send" class="h-4 w-4"></i>
+                            </button>
+                        </form>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Pass active meeting id from server if available
+    window.CURRENT_MEETING_ID = "{% if selected_meeting %}{{ selected_meeting.id }}{% endif %}";
+</script>
+<script src="/static/js/app.js"></script>
+{% endblock %}

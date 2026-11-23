@@ -1,0 +1,23 @@
+/* Custom styles for VideoSense AI */
+
+/* Soft pulse animation */
+@keyframes subtle-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.85; transform: scale(1.02); }
+}
+
+.subtle-pulse {
+    animation: subtle-pulse 3s infinite ease-in-out;
+}
+
+/* Print / Export clean layout */
+@media print {
+    header, footer, #inputSection, #progressSection, .quick-prompt-btn, #chatForm {
+        display: none !important;
+    }
+    #resultsSection {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+}

@@ -1,0 +1,47 @@
+# Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual Environments
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Secrets & Environment Variables
+.env
+.env.local
+.env.*.local
+
+# Django Local & Generated Files
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/uploads/*
+!media/uploads/.gitkeep
+staticfiles/
+
+# App Downloads & Vector Database Cache
+downloads/*
+!downloads/.gitkeep
+vector_db/
+bin/
+
+# Temporary Audio/Video files
+*.wav
+*.mp3
+*.mp4
+*.mkv
+*.m4a
+*.webm
+
+# OS & IDE Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
