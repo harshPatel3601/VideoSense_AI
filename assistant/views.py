@@ -8,15 +8,28 @@ from assistant.models import ChatMessage, Meeting
 from assistant.services import query_meeting_rag, start_pipeline_thread
 
 
+def healthz(request):
+    """Instant health check endpoint for Render proxy."""
+    return JsonResponse({'status': 'ok'})
+
+
 def index(request, pk=None):
     """Render main dashboard with optional pre-selected meeting."""
-    recent_meetings = Meeting.objects.all()[:15]
+    try:
+        recent_meetings = Meeting.objects.all()[:15]
+    except Exception:
+        recent_meetings = []
+
     selected_meeting = None
     chat_history = []
 
     if pk:
-        selected_meeting = get_object_or_404(Meeting, pk=pk)
-        chat_history = selected_meeting.messages.all()
+        try:
+            selected_meeting = get_object_or_404(Meeting, pk=pk)
+            chat_history = selected_meeting.messages.all()
+        except Exception:
+            selected_meeting = None
+            chat_history = []
 
     return render(
         request,

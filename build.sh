@@ -25,6 +25,7 @@ echo "===> Collecting static files with WhiteNoise..."
 python manage.py collectstatic --no-input
 
 echo "===> Applying database migrations..."
+python manage.py makemigrations assistant --no-input
 python manage.py migrate
 
 echo "===> Build completed successfully!"

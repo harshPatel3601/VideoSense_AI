@@ -4,15 +4,6 @@ import traceback
 from django.db import connection
 
 from assistant.models import Meeting
-from core.extracter import (
-    extract_action_items,
-    extract_key_decisions,
-    extract_questions,
-)
-from core.rag_engine import ask_question, build_rag_chain, load_rag_chain
-from core.summarizer import generate_title, summarize
-from core.transcriber import transcribe_all
-from utils.audio_processor import process_input
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +12,18 @@ def process_meeting_background(meeting_id: str):
     """
     Background worker function that executes the GenAI pipeline
     without blocking Django's HTTP request-response cycle.
+    Heavy GenAI modules are imported lazily here to ensure fast server startup.
     """
+    # Lazy imports to keep web server startup instant and prevent Render 502 timeouts
+    from core.extracter import (
+        extract_action_items,
+        extract_key_decisions,
+        extract_questions,
+    )
+    from core.rag_engine import build_rag_chain
+    from core.summarizer import generate_title, summarize
+    from core.transcriber import transcribe_all
+    from utils.audio_processor import process_input
     # Close any existing connection inherited from the parent thread
     connection.close()
 
@@ -118,6 +120,7 @@ def start_pipeline_thread(meeting_id: str):
 
 def query_meeting_rag(meeting: Meeting, question: str) -> str:
     """Query the RAG chain for a given meeting."""
+    from core.rag_engine import ask_question, build_rag_chain, load_rag_chain
     try:
         rag_chain = load_rag_chain()
     except Exception:
