@@ -3,7 +3,7 @@ services:
     name: ai-video-assistant
     runtime: python
     buildCommand: "chmod +x build.sh && ./build.sh"
-    startCommand: "gunicorn config.wsgi:application"
+    startCommand: "python manage.py migrate && gunicorn config.wsgi:application"
     plan: starter
     healthCheckPath: /healthz
     envVars:

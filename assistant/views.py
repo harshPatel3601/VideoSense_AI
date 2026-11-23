@@ -16,7 +16,8 @@ def healthz(request):
 def index(request, pk=None):
     """Render main dashboard with optional pre-selected meeting."""
     try:
-        recent_meetings = Meeting.objects.all()[:15]
+        # Wrap in list() to force evaluation immediately inside try-except
+        recent_meetings = list(Meeting.objects.all()[:15])
     except Exception:
         recent_meetings = []
 
@@ -26,7 +27,7 @@ def index(request, pk=None):
     if pk:
         try:
             selected_meeting = get_object_or_404(Meeting, pk=pk)
-            chat_history = selected_meeting.messages.all()
+            chat_history = list(selected_meeting.messages.all())
         except Exception:
             selected_meeting = None
             chat_history = []
